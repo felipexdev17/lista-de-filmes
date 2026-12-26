@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lista de filmes e séries</title>
-<meta name="claude:search" content="Lista de filmes, séries e documentários com sinopses curtas, busca, filtros e um botão para marcar o que já foi visto. Parecida com uma watchlist de streaming, em cartões escuros com destaque vermelho.">
+<meta name="claude:search" content="Lista de filmes, séries e documentários com sinopses curtas, busca, filtros (inclusive por ano de lançamento) e um botão para marcar o que já foi visto. Parecida com uma watchlist de streaming, em cartões escuros com destaque vermelho.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -19,7 +19,7 @@ h1{font:400 clamp(40px,7vw,64px)/1 'Bebas Neue',Impact,sans-serif;margin:0;lette
 .stats b{display:block;font:400 34px/1 'Bebas Neue',sans-serif;color:var(--acc)}
 .stats span{color:var(--mute);font-size:13px}
 .bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 16px}
-.f{display:grid;grid-template-columns:2fr repeat(4,minmax(0,1fr));gap:8px}
+.f{display:grid;grid-template-columns:2fr repeat(5,minmax(0,1fr));gap:8px}
 @media(max-width:800px){.f{grid-template-columns:1fr 1fr}.f input{grid-column:1/-1}}
 input,select,button{font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px}
 input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
@@ -58,6 +58,7 @@ dialog p{color:#d8d5de}.lk{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 <div class="f">
 <input id="q" type="search" placeholder="Buscar título, ator, assunto…" aria-label="Buscar">
 <select id="tipo" aria-label="Tipo"><option value="">Tudo</option></select>
+<select id="ano" aria-label="Ano de lançamento"><option value="">Todos os anos</option></select>
 <select id="gen" aria-label="Gênero"><option value="">Todos os gêneros</option></select>
 <select id="onde" aria-label="Onde assistir"><option value="">Todas as plataformas</option></select>
 <select id="vis" aria-label="Situação"><option value="">Todos</option><option value="pend">Ainda não vi</option><option value="seen">Já vi</option></select>
@@ -79,8 +80,8 @@ const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify([...seen]))}catc
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function fill(id,vals){$(id).insertAdjacentHTML('beforeend',vals.map(v=>`<option>${esc(v)}</option>`).join(''))}
 function filtered(){
-  const q=norm($('q').value.trim()),t=$('tipo').value,g=$('gen').value,o=$('onde').value,v=$('vis').value;
-  return rows.filter(r=>(!t||r.tipo===t)&&(!g||r.gens.includes(g))&&(!o||r.onde===o)&&(!v||(v==='seen')===seen.has(r.id))&&(!q||r.txt.includes(q)));
+  const q=norm($('q').value.trim()),t=$('tipo').value,g=$('gen').value,o=$('onde').value,v=$('vis').value,a=$('ano').value;
+  return rows.filter(r=>(!t||r.tipo===t)&&(!g||r.gens.includes(g))&&(!a||(a.endsWith('s')?r.ano.slice(0,3)===a.slice(0,3):r.ano===a))&&(!o||r.onde===o)&&(!v||(v==='seen')===seen.has(r.id))&&(!q||r.txt.includes(q)));
 }
 function card(r){
   return `<article class="c${seen.has(r.id)?' seen':''}" data-id="${esc(r.id)}"><h3>${esc(r.nome)}</h3>
@@ -112,11 +113,14 @@ function openDlg(id){
 }
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
 $('grid').addEventListener('click',e=>{const b=e.target.closest('.sb');const c=e.target.closest('.c');if(b)toggle(c.dataset.id);else if(c)openDlg(c.dataset.id)});
-['q','tipo','gen','onde','vis'].forEach(i=>$(i).addEventListener('input',()=>{shown=60;render()}));
+['q','tipo','ano','gen','onde','vis'].forEach(i=>$(i).addEventListener('input',()=>{shown=60;render()}));
 $('more').addEventListener('click',()=>{shown+=60;render()});
 Promise.resolve(window.__DATA__).then(d=>{
   rows=d.map(r=>({...r,gens:r.genero.split(',').map(s=>s.trim()),txt:norm([r.nome,r.genero,r.sinopse,r.onde].join(' '))}));
   fill('tipo',[...new Set(rows.map(r=>r.tipo))].sort());
+  const anos=[...new Set(rows.map(r=>r.ano).filter(a=>/^\d{4}$/.test(a)))].sort().reverse();
+  const decs=[...new Set(anos.map(a=>a.slice(0,3)+'0s'))];
+  $('ano').insertAdjacentHTML('beforeend',`<optgroup label="Décadas">${decs.map(d=>`<option value="${d}">Anos ${d.slice(0,4)}</option>`).join('')}</optgroup><optgroup label="Ano">${anos.map(a=>`<option>${a}</option>`).join('')}</optgroup>`);
   fill('gen',[...new Set(rows.flatMap(r=>r.gens))].filter(g=>g&&g!=='—').sort());
   fill('onde',[...new Set(rows.map(r=>r.onde))].sort());
   render();
