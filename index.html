@@ -23,7 +23,8 @@ h1{font:400 clamp(40px,7vw,64px)/1 'Bebas Neue',Impact,sans-serif;margin:0;lette
 @media(max-width:800px){.f{grid-template-columns:1fr 1fr}.f input{grid-column:1/-1}}
 input,select,button{font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px}
 input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-.count{color:var(--mute);font-size:13px;margin-top:6px}
+.count{color:var(--mute);font-size:13px}
+.ord{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px}.ord label{color:var(--mute);font-size:13px;display:flex;align-items:center;gap:8px}
 main{padding:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
 .c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
@@ -63,7 +64,7 @@ dialog p{color:#d8d5de}.lk{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 <select id="onde" aria-label="Onde assistir"><option value="">Todas as plataformas</option></select>
 <select id="vis" aria-label="Situação"><option value="">Todos</option><option value="pend">Ainda não vi</option><option value="seen">Já vi</option></select>
 </div>
-<div class="count" id="count">Carregando…</div>
+<div class="ord"><div class="count" id="count">Carregando…</div><label>Ordenar por <select id="ordem"><option value="az">Nome (A–Z)</option><option value="novo">Ano: mais novos</option><option value="velho">Ano: mais antigos</option></select></label></div>
 </div></div>
 <main class="w"><div class="grid" id="grid"></div><button class="more" id="more" hidden>Mostrar mais</button></main>
 <p class="note w">"Onde assistir" é uma estimativa e pode mudar; "Verificar" quando não tenho certeza.</p>
@@ -81,7 +82,13 @@ const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function fill(id,vals){$(id).insertAdjacentHTML('beforeend',vals.map(v=>`<option>${esc(v)}</option>`).join(''))}
 function filtered(){
   const q=norm($('q').value.trim()),t=$('tipo').value,g=$('gen').value,o=$('onde').value,v=$('vis').value,a=$('ano').value;
-  return rows.filter(r=>(!t||r.tipo===t)&&(!g||r.gens.includes(g))&&(!a||(a.endsWith('s')?r.ano.slice(0,3)===a.slice(0,3):r.ano===a))&&(!o||r.onde===o)&&(!v||(v==='seen')===seen.has(r.id))&&(!q||r.txt.includes(q)));
+  return rows.filter(r=>(!t||r.tipo===t)&&(!g||r.gens.includes(g))&&(!a||(a.endsWith('s')?r.ano.slice(0,3)===a.slice(0,3):r.ano===a))&&(!o||r.onde===o)&&(!v||(v==='seen')===seen.has(r.id))&&(!q||r.txt.includes(q))).sort(sorter($('ordem').value));
+}
+function sorter(o){
+  const az=(x,y)=>x.nome.localeCompare(y.nome,'pt-BR',{numeric:true});
+  if(o==='az')return az;
+  const ano=r=>/^\d{4}$/.test(r.ano)?+r.ano:null,dir=o==='novo'?-1:1;
+  return (x,y)=>{const a=ano(x),b=ano(y);if(a===null||b===null)return (a===null)-(b===null)||az(x,y);return dir*(a-b)||az(x,y)};
 }
 function card(r){
   return `<article class="c${seen.has(r.id)?' seen':''}" data-id="${esc(r.id)}"><h3>${esc(r.nome)}</h3>
@@ -113,7 +120,7 @@ function openDlg(id){
 }
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
 $('grid').addEventListener('click',e=>{const b=e.target.closest('.sb');const c=e.target.closest('.c');if(b)toggle(c.dataset.id);else if(c)openDlg(c.dataset.id)});
-['q','tipo','ano','gen','onde','vis'].forEach(i=>$(i).addEventListener('input',()=>{shown=60;render()}));
+['q','tipo','ano','gen','onde','vis','ordem'].forEach(i=>$(i).addEventListener('input',()=>{shown=60;render()}));
 $('more').addEventListener('click',()=>{shown+=60;render()});
 Promise.resolve(window.__DATA__).then(d=>{
   rows=d.map(r=>({...r,gens:r.genero.split(',').map(s=>s.trim()),txt:norm([r.nome,r.genero,r.sinopse,r.onde].join(' '))}));
