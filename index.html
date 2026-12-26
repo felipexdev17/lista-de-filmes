@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lista de filmes e séries</title>
-<meta name="claude:search" content="Lista de filmes, séries e documentários para assistir, com sinopses curtas, busca e filtros por tipo, gênero e plataforma. Parecida com uma watchlist de streaming, em cartões escuros com destaque vermelho.">
+<meta name="claude:search" content="Lista de filmes, séries e documentários com sinopses curtas, busca, filtros e um botão para marcar o que já foi visto. Parecida com uma watchlist de streaming, em cartões escuros com destaque vermelho.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -51,7 +51,7 @@ dialog p{color:#d8d5de}.lk{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 <body>
 <header><div class="w">
 <h1>Filmes e séries</h1>
-<p class="sub">Minha lista para assistir quando der. Toque num título para ver a sinopse e os links.</p>
+<p class="sub">Marque o que você já viu. Suas marcas ficam salvas só neste navegador.</p>
 <div class="stats" id="stats"></div>
 </div></header>
 <div class="bar"><div class="w">
@@ -73,7 +73,9 @@ dialog p{color:#d8d5de}.lk{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let rows=[],seen=new Set(),shown=60;
-seen=new Set(['13-horas-os-soldados-secretos-de-benghazi','1917']);
+const LS='lista-de-filmes-vistos';
+try{seen=new Set(JSON.parse(localStorage.getItem(LS)||'[]'))}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify([...seen]))}catch(e){}};
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function fill(id,vals){$(id).insertAdjacentHTML('beforeend',vals.map(v=>`<option>${esc(v)}</option>`).join(''))}
 function filtered(){
@@ -84,7 +86,7 @@ function card(r){
   return `<article class="c${seen.has(r.id)?' seen':''}" data-id="${esc(r.id)}"><h3>${esc(r.nome)}</h3>
 <div class="meta"><span class="t">${esc(r.tipo)}</span>${r.ano&&r.ano!=='—'?`<span class="t">${esc(r.ano)}</span>`:''}<span class="t p">${esc(r.onde)}</span></div>
 <div class="meta">${esc(r.genero)}</div><p>${esc(r.sinopse)}</p>
-${seen.has(r.id)?'<div class="ft"><span>✓ Já vi</span></div>':''}</article>`;
+<div class="ft"><span></span><button class="sb">${seen.has(r.id)?'✓ Já vi':'Marcar como visto'}</button></div></article>`;
 }
 function render(){
   const f=filtered();
@@ -92,7 +94,10 @@ function render(){
   $('more').hidden=f.length<=shown;
   $('count').textContent=`${f.length} títulos`;
   const n=rows.length,s=rows.filter(r=>seen.has(r.id)).length;
-  $('stats').innerHTML=[[n,'na lista'],[rows.filter(r=>r.tipo==='Filme').length,'filmes'],[rows.filter(r=>r.tipo==='Série').length,'séries'],[s,'que já vi']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+  $('stats').innerHTML=[[n,'na lista'],[rows.filter(r=>r.tipo==='Filme').length,'filmes'],[rows.filter(r=>r.tipo==='Série').length,'séries'],[s,'que você já viu']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+}
+async function toggle(id){
+  const on=!seen.has(id);on?seen.add(id):seen.delete(id);saveLocal();render();
 }
 function openDlg(id){
   const r=rows.find(x=>x.id===id);if(!r)return;
@@ -100,12 +105,13 @@ function openDlg(id){
   const L=[['Sinopse completa (Google)','https://www.google.com/search?q='+q+'+sinopse'],['Onde assistir (JustWatch)','https://www.justwatch.com/br/busca?q='+qn],['IMDb','https://www.imdb.com/find/?q='+q],['AdoroCinema','https://www.adorocinema.com/pesquisar/?q='+qn],['Filmow','https://filmow.com/buscar/?q='+qn],['Trailer (YouTube)','https://www.youtube.com/results?search_query='+q+'+trailer']];
   $('dlg').innerHTML=`<h2>${esc(r.nome)}</h2><div class="meta"><span class="t">${esc(r.tipo)}</span>${r.ano&&r.ano!=='—'?`<span class="t">${esc(r.ano)}</span>`:''}<span class="t p">${esc(r.onde)}</span><span class="t">${esc(r.genero)}</span></div>
 <p>${esc(r.sinopse)}</p><div class="lk">${L.map(([a,u])=>`<a href="${u}" target="_blank" rel="noopener">${a} ↗</a>`).join('')}</div>
-<div class="dx"><span></span><button id="dc">Fechar</button></div>`;
+<div class="dx"><button class="sb" data-id="${esc(r.id)}">${seen.has(r.id)?'✓ Já vi':'Marcar como visto'}</button><button id="dc">Fechar</button></div>`;
   $('dc').onclick=()=>$('dlg').close();
+  $('dlg').querySelector('.sb').onclick=e=>{toggle(r.id);e.target.textContent=seen.has(r.id)?'✓ Já vi':'Marcar como visto'};
   if(!$('dlg').open)$('dlg').showModal();
 }
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
-$('grid').addEventListener('click',e=>{const c=e.target.closest('.c');if(c)openDlg(c.dataset.id)});
+$('grid').addEventListener('click',e=>{const b=e.target.closest('.sb');const c=e.target.closest('.c');if(b)toggle(c.dataset.id);else if(c)openDlg(c.dataset.id)});
 ['q','tipo','gen','onde','vis'].forEach(i=>$(i).addEventListener('input',()=>{shown=60;render()}));
 $('more').addEventListener('click',()=>{shown+=60;render()});
 Promise.resolve(window.__DATA__).then(d=>{
@@ -115,6 +121,7 @@ Promise.resolve(window.__DATA__).then(d=>{
   fill('onde',[...new Set(rows.map(r=>r.onde))].sort());
   render();
 }).catch(()=>{$('count').textContent='Não foi possível carregar a lista.'});
+addEventListener('storage',e=>{if(e.key===LS){try{seen=new Set(JSON.parse(e.newValue||'[]'))}catch(x){}if(rows.length)render()}});
 }
 </script>
 </body>
